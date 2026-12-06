@@ -35,47 +35,80 @@ print(df["Opened Date"].value_counts().tail(60)) # shows the 20 rarest date valu
 # 3. Money as text: Some of the money is written as a string isntead of an integrer making python not able to do the math on it.
 # 4. Negative amounts: Some Billed Amounts have a negative sign in front of them.
 # 5. category typos: many different spellings, of 8 categories, wrong capitals, extra spaces.
-# 6. Blank cells: there are many blank cells in the data.
+# 6. Blank cells: there are many blank cells in the data. There are 27 Blank dates, 120 blank channels, and 702 blank satisfacation. 
 # 7. Duplicates: there are 40 duplicate rows in the data.
 # 8. Imposssible values: Confusing values, such as 9999, that are used as placeholders, but are not real values.
 # # ── 2. CLEAN ──────────────────────────────────────────────────
-# # Document every decision with a comment explaining WHY.
+# Document every decision with a comment explaining WHY.
 
-# # Standardize column names
-# df.columns = df.columns.str.lower().str.replace(" ", "_")
+# Standardize column names
+df.columns = df.columns.str.lower().str.replace(" ", "_")
+print(df.columns)
 
-# # Drop rows missing essential identifiers
-# # Reason: cannot attribute revenue without an order date
-# df = df.dropna(subset=["order_date"])
+# I took out droppng rows with missing or bad dates, and I want to keep them instead.
+# I am making this choice because my questions are about resolution time, satisfication, and billed amount.
+# Which can still work with these rows, deleting them would be a wast eof data.
 
-# # Parse order_date — coerce bad dates to NaT
-# df["order_date"] = pd.to_datetime(df["order_date"], errors="coerce")
+# Parse opened_date — This converts text into real dates
+# I used the "mixed" format because the data has multiple formats, and I want to keep as many rows as possible.
+# the errors="coerce" argument will turn any unparseable dates into NaT (Not a Time) = blanks, which I can then filter out or fill in later if needed.
+df["opened_date"] = pd.to_datetime(df["opened_date"], format="mixed", errors="coerce")
 
-# # Fix unit_price: strip "$" and ",", convert to float
-# df["unit_price"] = df["unit_price"].str.replace("$", "", regex=False)
-# df["unit_price"] = df["unit_price"].str.replace(",", "", regex=False).astype(float)
+print("Unreadable dates:", df["opened_date"].isna().sum())
 
-# # Exclude returns (negative unit_price)
-# # Reason: question focuses on forward sales; returns analyzed separately
-# df = df[df["unit_price"] >= 0]
+# Fix billed_amount: strip "$" and ",", convert to float
+df["billed_amount"] = df["billed_amount"].str.replace("$", "", regex=False)
+df["billed_amount"] = df["billed_amount"].str.replace(",", "", regex=False).astype(float)
+print(df["billed_amount"].describe())
+# I remove "$" and "," and convert the text to a number. Becase,
+# the billed amount is a number, and I wanted to be able to do the math on it,
+# instead of it rendering as a string.
 
-# # Remove impossible values that describe() reveals
-# # Reason: a quantity of 9999 is a placeholder someone typed, not a real order
-# df = df[df["quantity_sold"] != 9999]
+# I am keeping the Negative billed_amounts because they are credits
+# A negative amount is a credit refunded to the client so when a ticket 
+# took too long, that is the cost of the slow service, them getting their credit back.
+# So deleting these rows would erase the answer.
+# Instead I flag them in a new True/False colum called "is_credit" so I can count and total them later.
+df["is_credit"] = df["billed_amount"] < 0
+print("Credit (negative) tickets:", df["is_credit"].sum())
 
-# # Fill missing quantity_sold with median (low %, aggregate impact minimal)
-# df["quantity_sold"] = df["quantity_sold"].fillna(df["quantity_sold"].median())
+# Remove impossible values that describe() reveals
+# Reason: A resolution time of 9999 hours is not realistic, more than a whole year for a simple task. is a placeholder
+# that someone typed, which is not a real ticket. This means that leaving it in would make the average resolution time way too
+# high and not accurately reflect the data when answering my questions. So I am removing these impossible values.
+# I also got rid of the 0 resolution times because they are not realistic, which means that it could have been a mistake
+# And that the times are in decimal places, if it were rounded down to 0 that means that it was a very fast resolution time and that is also not a realistic value.
+before = len(df)
+df = df[(df["resolution_hours"] != 9999) & (df["resolution_hours"] > 0)]
+print("Rows removed for impossible hours:", before - len(df))
 
-# # Fix category typos: case and spaces first, then the misspellings
-# # that value_counts() shows
-# df["product_category"] = df["product_category"].str.strip().str.title()
-# df["product_category"] = df["product_category"].replace(
-#     {"Electronix": "Electronics", "Furnitu Re": "Furniture"}
-# )
+# Blank satisfication scores are left blank
+# This is because a blank means the client did not answer the survey 
+# Filling in the blanks with the median would make up a rating a ruin the truth of my data.
+# for the speed vs satisfication question. Pandas skips the blanks when averaging, 
+# so only the real survey ansers wil be used.
+print("Blank satisfaction scores kept:", df["satisfaction"].isna().sum())
+df["channel"] = df["channel"].fillna("Unknown")
+print("Blank channels left:", df["channel"].isna().sum())
 
-# # Remove duplicates
-# df = df.drop_duplicates()
-# print("Clean shape:", df.shape)
+
+# To fix the category typos: Capitals and spaces we fix first then the mispellings
+# Because the category was typed many different ways such as "PASSWORD RESET" ,or "Password reset", or "  Software", or "Netwrok". 
+# So pandas counted them as seperate categories instead of their own. What we are doing is adjusting them so they are each their own category.
+df["category"] = df["category"].str.strip().str.title()
+print(df["category"].value_counts())   # shows what is left to fix
+df["category"] = df["category"].replace(
+    {"Netwrok": "Network", "Hard Ware": "Hardware"}
+)
+print(df["category"].value_counts())
+
+# Remove the exact duplicates rows
+# This helps clean up data and helps it become more accurate when we are graphing, 
+# instead of relying on the same data twice can and may skew the results.
+before = len(df)
+df = df.drop_duplicates()
+print("Duplicate rows removed:", before - len(df))
+print("Clean shape:", df.shape)
 
 # # ── 3. DERIVED COLUMNS ────────────────────────────────────────
 # df["revenue"] = df["unit_price"] * df["quantity_sold"]
