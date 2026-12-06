@@ -14,7 +14,9 @@ AI Disclosure: [What, if anything, you used AI for]
 import pandas as pd
 import matplotlib.pyplot as plt
 import seaborn as sns
+import os
 pd.set_option("display.max_columns", None)
+os.makedirs("charts", exist_ok=True)   # create charts/ if it does not exist (GitHub does not save empty folders)
 
 # ── 1. LOAD ───────────────────────────────────────────────────
 DATA_FILE = "data/capstone_it_helpdesk.csv"   # ← your dataset's file
@@ -139,14 +141,34 @@ print(df["priority"].value_counts())
 print("\nTotal billed: $", round(df["revenue"].sum(),2 ))
 print("Total refunded as credits: $", round(df["credit_amount"].sum(), 2))
 
-# # ── 5. BUSINESS QUESTION 1 ────────────────────────────────────
-# # [State your question in a comment]
-# # [Your analysis code here]
-# # [Your chart code here — with title, axis labels, savefig, show]
-# # [Write a one-sentence finding in a comment]
+# ── 5. BUSINESS QUESTION 1 ────────────────────────────────────
+# Q1: Which ticket categories break most often?
+# Analysis code:
+q1 = df.groupby("category"). agg (
+    tickets = ("ticket_id", "count"),
+)
+q1["ticket_pct"] = q1["tickets"] / q1["tickets"].sum() * 100
+q1 = q1.sort_values("tickets", ascending = False)
+print("\nQ1: Tickets by category")
+print(q1.round(1))
+
+# Chart: number of tickets per category
+plt.figure(figsize = (9,5))
+plt.barh(q1.index, q1["tickets"], color = "#257de0")
+plt.gca().invert_yaxis() # puts the biggest bar on top
+plt.title("Ticket Categories that Break Most Often")
+plt.xlabel("Number of Tickets")
+plt.ylabel("Ticket Category")
+plt.tight_layout()
+plt.savefig("charts/q1_tickets_by_category.png", dpi=150, bbox_inches="tight")
+plt.show()
+
+# Finding: Password Reset broke the most often with 920 tickets which is a 18% of all tickets
+# followed by software which was 873 tickets being 17% of all tickets, while security tickets broke least at 
+# 332 tickets which is about 6.7%. 
 
 # # ── 6. BUSINESS QUESTION 2 ────────────────────────────────────
-# # [State your question]
+# # Q2: Does speed to resolve the customers issue affect the customers satisfication rating?
 # # [Analysis + chart]
 
 # # ── 7. BUSINESS QUESTION 3 ────────────────────────────────────
