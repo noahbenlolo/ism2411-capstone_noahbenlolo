@@ -167,9 +167,27 @@ plt.show()
 # followed by software which was 873 tickets being 17% of all tickets, while security tickets broke least at 
 # 332 tickets which is about 6.7%. 
 
-# # ── 6. BUSINESS QUESTION 2 ────────────────────────────────────
-# # Q2: Does speed to resolve the customers issue affect the customers satisfication rating?
-# # [Analysis + chart]
+# ── 6. BUSINESS QUESTION 2 ────────────────────────────────────
+# Q2: Does speed to resolve the customers issue affect the customers satisfaction rating?
+# Analysis code: average satisfaction for each speed group (blank surveys are skipped by mean)
+q2 = df.groupby("speed_group", observed=True).agg(
+    avg_satisfaction = ("satisfaction", "mean"),   # average rating in each speed group
+    survey_answers = ("satisfaction", "count"),    # how many real ratings that average is based on
+)
+print("\nQ2: Average satisfaction by resolution speed")
+print(q2.round(2))
+
+plt.figure(figsize = (9,5))
+plt.bar(q2.index.astype(str), q2["avg_satisfaction"], color = "#257de0")
+plt.title("Customer Satisfaction depending on Ticket Resolution Time")
+plt.xlabel("Time to Resolve the Ticket")
+plt.ylabel("Average Satisfaction Rating (1-5)")
+plt.ylim(0, 5)
+plt.tight_layout()
+plt.savefig("charts/q2_satisfaction_by_speed.png", dpi=150, bbox_inches="tight")
+plt.show()
+
+# Finding:
 
 # # ── 7. BUSINESS QUESTION 3 ────────────────────────────────────
 # # [State your question]
