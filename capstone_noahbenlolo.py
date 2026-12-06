@@ -187,11 +187,33 @@ plt.tight_layout()
 plt.savefig("charts/q2_satisfaction_by_speed.png", dpi=150, bbox_inches="tight")
 plt.show()
 
-# Finding:
+# Finding: Tickets that were resolved in under 4hours averaged a satisfication of 4.5 out of 5,
+# while tickets that took over 2 days, averaged a satisfication rate of 1.5 out of 5. 
+# Which is about 60% lower than getting a faster resolution time.
 
 # # ── 7. BUSINESS QUESTION 3 ────────────────────────────────────
-# # [State your question]
-# # [Analysis + chart]
+# # What is the cost of slow service?
+# # Analysis code:
+q3 = df.groupby("category").agg(
+    total_credits=("credit_amount", "sum"), 
+)
+q3["credit_pct"] = q3["total_credits"] / q3["total_credits"].sum() * 100
+q3 = q3.sort_values("total_credits", ascending = False)
+print("\nQ3: SLA credits refunded by category")
+print(q3.round(2))
+
+# Chart:
+plt.figure(figsize = (9,5))
+plt.barh(q3.index, q3["total_credits"], color = "#257de0")
+plt.gca().invert_yaxis()
+plt.title("Cost of Slow Service, Credits Refunded by Category")
+plt.xlabel("Total Credits Refunded ($)")
+plt.ylabel("Ticket Category")
+plt.tight_layout()
+plt.savefig("charts/q3_credits_by_category.png", dpi = 150, bbox_inches = "tight")
+plt.show()
+
+#Findings: The cost of slow service showed to be that Network
 
 # # ── 8. SAVE CLEAN DATA ────────────────────────────────────────
 # df.to_csv("data/clean_data.csv", index=False)
