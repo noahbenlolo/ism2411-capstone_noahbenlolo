@@ -1,11 +1,11 @@
 """
 ISM2411 Capstone — IT Help Desk Tickets Analysis
 Author: Noah Benlolo
-Date:   6/12/2026
+Date:   12/6/2026
 
 Business Questions:
   1. What breaks the most IT Help Desk tickets down by category?
-  2. Does speed affect the customers satisfication rating?
+  2. Does speed affect the customers satisfaction rating?
   3. What does slow service cost?
 
 AI Disclosure: [What, if anything, you used AI for]
@@ -32,12 +32,13 @@ print(df["Opened Date"].value_counts().tail(60)) # shows the 20 rarest date valu
 # Data quality issues that I saw:
 # 1. Column names: Have spaces and capital letters, which can be harder to type when coding.
 # 2. Dates: Some dates within the data are left blank, in different formats,or are dates that cannot exist.
-# 3. Money as text: Some of the money is written as a string isntead of an integrer making python not able to do the math on it.
+# 3. Money as text: Some of the money is written as a string instead of an integer making python not able to do the math on it.
 # 4. Negative amounts: Some Billed Amounts have a negative sign in front of them.
 # 5. category typos: many different spellings, of 8 categories, wrong capitals, extra spaces.
-# 6. Blank cells: there are many blank cells in the data. There are 27 Blank dates, 120 blank channels, and 702 blank satisfacation. 
+# 6. Blank cells: there are many blank cells in the data. There are 27 Blank dates, 120 blank channels, and 702 blank satisfaction. 
 # 7. Duplicates: there are 40 duplicate rows in the data.
-# 8. Imposssible values: Confusing values, such as 9999, that are used as placeholders, but are not real values.
+# 8. Impossible values: Confusing values, such as 9999, that are used as placeholders, but are not real values.
+
 # # ── 2. CLEAN ──────────────────────────────────────────────────
 # Document every decision with a comment explaining WHY.
 
@@ -45,9 +46,9 @@ print(df["Opened Date"].value_counts().tail(60)) # shows the 20 rarest date valu
 df.columns = df.columns.str.lower().str.replace(" ", "_")
 print(df.columns)
 
-# I took out droppng rows with missing or bad dates, and I want to keep them instead.
-# I am making this choice because my questions are about resolution time, satisfication, and billed amount.
-# Which can still work with these rows, deleting them would be a wast eof data.
+# I took out dropping rows with missing or bad dates, and I want to keep them instead.
+# I am making this choice because my questions are about resolution time, satisfaction, and billed amount.
+# Which can still work with these rows, deleting them would be a waste of data.
 
 # Parse opened_date — This converts text into real dates
 # I used the "mixed" format because the data has multiple formats, and I want to keep as many rows as possible.
@@ -60,7 +61,7 @@ print("Unreadable dates:", df["opened_date"].isna().sum())
 df["billed_amount"] = df["billed_amount"].str.replace("$", "", regex=False)
 df["billed_amount"] = df["billed_amount"].str.replace(",", "", regex=False).astype(float)
 print(df["billed_amount"].describe())
-# I remove "$" and "," and convert the text to a number. Becase,
+# I remove "$" and "," and convert the text to a number. Because,
 # the billed amount is a number, and I wanted to be able to do the math on it,
 # instead of it rendering as a string.
 
@@ -68,7 +69,7 @@ print(df["billed_amount"].describe())
 # A negative amount is a credit refunded to the client so when a ticket 
 # took too long, that is the cost of the slow service, them getting their credit back.
 # So deleting these rows would erase the answer.
-# Instead I flag them in a new True/False colum called "is_credit" so I can count and total them later.
+# Instead I flag them in a new True/False column called "is_credit" so I can count and total them later.
 df["is_credit"] = df["billed_amount"] < 0
 print("Credit (negative) tickets:", df["is_credit"].sum())
 
@@ -82,19 +83,19 @@ before = len(df)
 df = df[(df["resolution_hours"] != 9999) & (df["resolution_hours"] > 0)]
 print("Rows removed for impossible hours:", before - len(df))
 
-# Blank satisfication scores are left blank
+# Blank satisfaction scores are left blank
 # This is because a blank means the client did not answer the survey 
-# Filling in the blanks with the median would make up a rating a ruin the truth of my data.
-# for the speed vs satisfication question. Pandas skips the blanks when averaging, 
-# so only the real survey ansers wil be used.
+# Filling in the blanks with the median would make up a rating and ruin the truth of my data.
+# for the speed vs satisfaction question. Pandas skips the blanks when averaging, 
+# so only the real survey answers will be used.
 print("Blank satisfaction scores kept:", df["satisfaction"].isna().sum())
 df["channel"] = df["channel"].fillna("Unknown")
 print("Blank channels left:", df["channel"].isna().sum())
 
 
-# To fix the category typos: Capitals and spaces we fix first then the mispellings
+# To fix the category typos: Capitals and spaces we fix first then the misspellings
 # Because the category was typed many different ways such as "PASSWORD RESET" ,or "Password reset", or "  Software", or "Netwrok". 
-# So pandas counted them as seperate categories instead of their own. What we are doing is adjusting them so they are each their own category.
+# So pandas counted them as separate categories instead of their own. What we are doing is adjusting them so they are each their own category.
 df["category"] = df["category"].str.strip().str.title()
 print(df["category"].value_counts())   # shows what is left to fix
 df["category"] = df["category"].replace(
@@ -111,15 +112,32 @@ print("Duplicate rows removed:", before - len(df))
 print("Clean shape:", df.shape)
 
 # # ── 3. DERIVED COLUMNS ────────────────────────────────────────
-# df["revenue"] = df["unit_price"] * df["quantity_sold"]
-# df["month"] = df["order_date"].dt.month
-# df["quarter"] = df["order_date"].dt.quarter
+#Revenue: what we billed, not counting the refunds so the negatives becomes zeros
+# We do this becuase for Q1 I want the revenue of each category which is kept sperate from the refunds
+df["revenue"] = df["billed_amount"].clip(lower=0)
 
+#The credit amount is the refund as a positive number instead of refunding someone -$147
+# The reason for this is so I can total how much money in Q3 each slow service costed
+df["credit_amount"] = (-df["billed_amount"]).clip(lower=0)
+
+# This puts the resolution tme into ranges so we can categorize the data
+# I do this so I can compare the average satisfication for fast versus the slow tickets
+df["speed_group"] = pd.cut(
+    df["resolution_hours"],
+    bins=[0, 4, 8, 24, 48, 1000],
+    labels=["Under 4h", "4-8h", "8-24h", "1-2 days", "Over 2 days"],
+)
+
+print(df[["billed_amount", "revenue", "credit_amount", "resolution_hours", "speed_group"]].head(10))
 # # ── 4. DESCRIPTIVE SUMMARY ───────────────────────────────────
-# print("\nDescriptive stats (clean):")
-# print(df.describe())
-# print("\nRevenue by region:")
-# print(df.groupby("region")["revenue"].sum().sort_values(ascending=False))
+print("\nDescriptive stats (clean):")
+print(df.describe())
+
+print("\nTickets by priority:")
+print(df["priority"].value_counts())
+
+print("\nTotal billed: $", round(df["revenue"].sum(),2 ))
+print("Total refunded as credits: $", round(df["credit_amount"].sum(), 2))
 
 # # ── 5. BUSINESS QUESTION 1 ────────────────────────────────────
 # # [State your question in a comment]
